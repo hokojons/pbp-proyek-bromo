@@ -1,4 +1,8 @@
 import 'package:flutter/material.dart';
+
+import '../models/kegiatan.dart';
+import '../services/kegiatan_service.dart';
+import '../widgets/kegiatan_card.dart';
 import 'activity_detail_screen.dart';
 
 class ActivityListScreen extends StatefulWidget {
@@ -9,35 +13,71 @@ class ActivityListScreen extends StatefulWidget {
 }
 
 class _ActivityListScreenState extends State<ActivityListScreen> {
-  String _selectedSport = 'Semua';
+  final _service = KegiatanService();
+  final _searchController = TextEditingController();
 
-  // shortcut: data contoh statis sementara, ganti dengan GET /kegiatan saat integrasi API (#11)
-  final List<Map<String, String>> _sampleItems = const [
-    {
-      'title': 'Sparing Voli Akhir Pekan',
-      'sport': 'Voli',
-      'location': 'GOR Bromo',
-      'status': 'Mencari',
-    },
-    {
-      'title': 'Basket 5v5 Malam',
-      'sport': 'Basket',
-      'location': 'Lapangan Kampus',
-      'status': 'Mencari',
-    },
-  ];
+  late Future<List<Kegiatan>> _futureKegiatan;
+  String _selectedSport = 'Semua';
+  String _locationQuery = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _futureKegiatan = _service.fetchAll();
+    KegiatanService.refreshNotifier.addListener(_reload);
+  }
+
+  @override
+  void dispose() {
+    KegiatanService.refreshNotifier.removeListener(_reload);
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  void _reload() {
+    setState(() {
+      _futureKegiatan = _service.fetchAll();
+    });
+  }
+
+  List<Kegiatan> _applyFilters(List<Kegiatan> items) {
+    final query = _locationQuery.trim().toLowerCase();
+    return items.where((item) {
+      final matchesSport =
+          _selectedSport == 'Semua' || item.kategori == _selectedSport;
+      final matchesLocation =
+          query.isEmpty || item.lokasi.toLowerCase().contains(query);
+      return matchesSport && matchesLocation;
+    }).toList();
+  }
 
   @override
   Widget build(BuildContext context) {
-    final filtered = _selectedSport == 'Semua'
-        ? _sampleItems
-        : _sampleItems.where((e) => e['sport'] == _selectedSport).toList();
-
     return Padding(
       padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          TextField(
+            controller: _searchController,
+            decoration: InputDecoration(
+              labelText: 'Cari lokasi lapangan',
+              prefixIcon: const Icon(Icons.search),
+              suffixIcon: _locationQuery.isEmpty
+                  ? null
+                  : IconButton(
+                      tooltip: 'Hapus pencarian',
+                      onPressed: () {
+                        _searchController.clear();
+                        setState(() => _locationQuery = '');
+                      },
+                      icon: const Icon(Icons.clear),
+                    ),
+              border: const OutlineInputBorder(),
+            ),
+            onChanged: (value) => setState(() => _locationQuery = value),
+          ),
+          const SizedBox(height: 12),
           Wrap(
             spacing: 8,
             children: ['Semua', 'Voli', 'Basket'].map((sport) {
@@ -50,33 +90,63 @@ class _ActivityListScreenState extends State<ActivityListScreen> {
           ),
           const SizedBox(height: 16),
           Expanded(
-            child: filtered.isEmpty
-                ? const Center(child: Text('Belum ada ajakan sparing.'))
-                : ListView.builder(
-                    itemCount: filtered.length,
-                    itemBuilder: (context, index) {
-                      final item = filtered[index];
-                      return Card(
-                        child: ListTile(
-                          title: Text(item['title']!),
-                          subtitle: Text('${item['sport']} | ${item['location']}'),
-                          trailing: Text(item['status']!),
-                          onTap: () {
-                            Navigator.of(context).push(
-                              MaterialPageRoute<void>(
-                                builder: (_) => ActivityDetailScreen(
-                                  title: item['title']!,
-                                  sport: item['sport']!,
-                                  location: item['location']!,
-                                  status: item['status']!,
-                                ),
-                              ),
-                            );
-                          },
+            child: FutureBuilder<List<Kegiatan>>(
+              future: _futureKegiatan,
+              builder: (context, snapshot) {
+                if (snapshot.connectionState == ConnectionState.waiting) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+                if (snapshot.hasError) {
+                  return Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text('Gagal memuat kegiatan: ${snapshot.error}'),
+                        const SizedBox(height: 8),
+                        OutlinedButton(
+                          onPressed: _reload,
+                          child: const Text('Coba Lagi'),
                         ),
-                      );
-                    },
-                  ),
+                      ],
+                    ),
+                  );
+                }
+
+                final allItems = snapshot.data ?? [];
+                if (allItems.isEmpty) {
+                  return const Center(
+                    child: Text('Belum ada ajakan sparing'),
+                  );
+                }
+
+                final filtered = _applyFilters(allItems);
+                if (filtered.isEmpty) {
+                  return const Center(
+                    child: Text('Tidak ada ajakan yang cocok dengan filter.'),
+                  );
+                }
+
+                return ListView.builder(
+                  itemCount: filtered.length,
+                  itemBuilder: (context, index) {
+                    final item = filtered[index];
+                    return KegiatanCard(
+                      kegiatan: item,
+                      onTap: () {
+                        Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => ActivityDetailScreen(
+                              kegiatanId: item.id,
+                              initialData: item,
+                            ),
+                          ),
+                        );
+                      },
+                    );
+                  },
+                );
+              },
+            ),
           ),
         ],
       ),
