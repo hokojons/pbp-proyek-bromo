@@ -49,3 +49,5 @@ Layar:
 ## Link Figma
 Berikut link figma project ini: 
 https://www.figma.com/design/a8NQcNoXUb98a22YVNrivI/Untitled?node-id=2001-2&t=oERM14Y0llaDFBh6-1
+
+edit
