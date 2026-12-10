@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 
 import '../models/activity.dart';
@@ -89,6 +91,11 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> {
           return ListView(
             padding: const EdgeInsets.all(16),
             children: [
+              if (activity.venuePhotoUrl != null &&
+                  activity.venuePhotoUrl!.isNotEmpty) ...[
+                _VenuePhoto(url: activity.venuePhotoUrl!),
+                const SizedBox(height: 16),
+              ],
               Text(
                 activity.title,
                 style: Theme.of(context).textTheme.headlineSmall,
@@ -137,6 +144,42 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> {
           );
         },
       ),
+    );
+  }
+}
+
+class _VenuePhoto extends StatelessWidget {
+  const _VenuePhoto({required this.url});
+
+  final String url;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget image;
+    if (url.startsWith('data:image/')) {
+      final base64Part = url.split(',').last;
+      image = Image.memory(
+        base64Decode(base64Part),
+        height: 200,
+        width: double.infinity,
+        fit: BoxFit.cover,
+      );
+    } else {
+      image = Image.network(
+        url,
+        height: 200,
+        width: double.infinity,
+        fit: BoxFit.cover,
+        errorBuilder: (_, _, _) => const SizedBox(
+          height: 120,
+          child: Center(child: Text('Foto lapangan gagal dimuat.')),
+        ),
+      );
+    }
+
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(12),
+      child: image,
     );
   }
 }

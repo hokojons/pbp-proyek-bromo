@@ -1,4 +1,10 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+
 import '../models/activity.dart';
 import '../services/activity_service.dart';
 
@@ -21,7 +27,11 @@ class _CreateActivityPageState extends State<CreateActivityPage> {
   String _selectedCategory = 'Volleyball';
   DateTime? _selectedDate;
   TimeOfDay? _selectedTime;
+  Uint8List? _photoBytes;
   bool _isSubmitting = false;
+
+  bool get _isAndroid =>
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
   @override
   void dispose() {
@@ -75,6 +85,26 @@ class _CreateActivityPageState extends State<CreateActivityPage> {
     return '$d • $t';
   }
 
+  Future<void> _pickPhoto() async {
+    try {
+      final picker = ImagePicker();
+      final picked = await picker.pickImage(
+        source: _isAndroid ? ImageSource.camera : ImageSource.gallery,
+        maxWidth: 1280,
+        imageQuality: 80,
+      );
+      if (picked == null) return;
+      final bytes = await picked.readAsBytes();
+      if (!mounted) return;
+      setState(() => _photoBytes = bytes);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Failed to pick photo: $e')),
+      );
+    }
+  }
+
   Future<void> _submitForm() async {
     final isValid = _formKey.currentState?.validate() ?? false;
     final finalSchedule = _combineSchedule();
@@ -97,6 +127,10 @@ class _CreateActivityPageState extends State<CreateActivityPage> {
       schedule: finalSchedule,
       slotQuota: int.parse(_quotaController.text.trim()),
       requirements: _requirementsController.text.trim(),
+      // shortcut: kirim foto sebagai data-URI base64 di venuePhotoUrl; ganti ke multipart saat endpoint media backend siap.
+      venuePhotoUrl: _photoBytes == null
+          ? null
+          : 'data:image/jpeg;base64,${base64Encode(_photoBytes!)}',
       status: 'Open',
     );
 
@@ -193,21 +227,48 @@ class _CreateActivityPageState extends State<CreateActivityPage> {
               ),
             ),
             const SizedBox(height: 12),
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                border: Border.all(color: Colors.grey),
+            if (_photoBytes != null) ...[
+              ClipRRect(
                 borderRadius: BorderRadius.circular(8),
+                child: Image.memory(
+                  _photoBytes!,
+                  height: 180,
+                  width: double.infinity,
+                  fit: BoxFit.cover,
+                ),
               ),
-              child: const Row(
-                children: [
-                  Icon(Icons.add_a_photo_outlined),
-                  SizedBox(width: 8),
-                  Expanded(
-                    child: Text('Venue photo upload will be added in B-05.'),
+              const SizedBox(height: 8),
+            ],
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: _isSubmitting ? null : _pickPhoto,
+                    icon: Icon(
+                      _isAndroid ? Icons.camera_alt_outlined : Icons.upload_file,
+                    ),
+                    label: Text(
+                      _isAndroid
+                          ? (_photoBytes == null
+                              ? 'Take Venue Photo'
+                              : 'Retake Photo')
+                          : (_photoBytes == null
+                              ? 'Upload Venue Photo'
+                              : 'Change Photo'),
+                    ),
+                  ),
+                ),
+                if (_photoBytes != null) ...[
+                  const SizedBox(width: 8),
+                  IconButton(
+                    tooltip: 'Remove photo',
+                    onPressed: _isSubmitting
+                        ? null
+                        : () => setState(() => _photoBytes = null),
+                    icon: const Icon(Icons.delete_outline),
                   ),
                 ],
-              ),
+              ],
             ),
             const SizedBox(height: 20),
             FilledButton(
