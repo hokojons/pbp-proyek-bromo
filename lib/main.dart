@@ -1,47 +1,39 @@
 import 'package:flutter/material.dart';
 
 import 'app_shell.dart';
+import 'pengaturan.dart';
 
-void main() {
-  runApp(const SparinApp());
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  runApp(SparinApp(pengaturan: await Pengaturan.muat()));
 }
 
-class SparinApp extends StatefulWidget {
-  const SparinApp({super.key});
+class SparinApp extends StatelessWidget {
+  const SparinApp({super.key, required this.pengaturan});
 
-  @override
-  State<SparinApp> createState() => _SparinAppState();
-}
-
-class _SparinAppState extends State<SparinApp> {
-  ThemeMode _themeMode = ThemeMode.system;
-
-  void _toggleTheme(bool isDark) {
-    setState(() {
-      _themeMode = isDark ? ThemeMode.dark : ThemeMode.light;
-    });
-  }
+  final Pengaturan pengaturan;
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Sparin',
-      debugShowCheckedModeBanner: false,
-      themeMode: _themeMode,
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: Colors.teal),
-        useMaterial3: true,
-      ),
-      darkTheme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: Colors.teal,
-          brightness: Brightness.dark,
+    // Digambar ulang setiap kali tema atau profil berubah.
+    return ListenableBuilder(
+      listenable: pengaturan,
+      builder: (context, _) => MaterialApp(
+        title: 'Sparin',
+        debugShowCheckedModeBanner: false,
+        themeMode: pengaturan.modeTema,
+        theme: ThemeData(
+          colorScheme: ColorScheme.fromSeed(seedColor: Colors.teal),
+          useMaterial3: true,
         ),
-        useMaterial3: true,
-      ),
-      home: AppShell(
-        isDark: _themeMode == ThemeMode.dark,
-        onToggleTheme: _toggleTheme,
+        darkTheme: ThemeData(
+          colorScheme: ColorScheme.fromSeed(
+            seedColor: Colors.teal,
+            brightness: Brightness.dark,
+          ),
+          useMaterial3: true,
+        ),
+        home: AppShell(pengaturan: pengaturan),
       ),
     );
   }

@@ -1,19 +1,15 @@
 import 'package:flutter/material.dart';
 
+import 'pengaturan.dart';
 import 'screens/activity_form_screen.dart';
 import 'screens/activity_list_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/profile_screen.dart';
 
 class AppShell extends StatefulWidget {
-  const AppShell({
-    super.key,
-    required this.isDark,
-    required this.onToggleTheme,
-  });
+  const AppShell({super.key, required this.pengaturan});
 
-  final bool isDark;
-  final ValueChanged<bool> onToggleTheme;
+  final Pengaturan pengaturan;
 
   @override
   State<AppShell> createState() => _AppShellState();
@@ -36,7 +32,7 @@ class _AppShellState extends State<AppShell> {
         onCreateActivity: _openCreateForm,
       ),
       const ActivityListScreen(),
-      ProfileScreen(isDark: widget.isDark, onToggleTheme: widget.onToggleTheme),
+      ProfileScreen(pengaturan: widget.pengaturan),
     ];
 
     const destinations = [
