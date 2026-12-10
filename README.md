@@ -43,3 +43,9 @@ Layar:
 5. Mengatur tampilan daftar kegiatan menjadi 1 kolom di HP Android dan menjadi tampilan multi-kolom di layar lebar Web/Desktop. (Unsur: Layout adaptif)
 6. Menyimpan data profil pengguna yang sedang login dan pengaturan tema aplikasi (gelap/terang) di penyimpanan lokal. (Unsur: Penyimpanan lokal)
 7. Menerima atau menolak permintaan gabung dari pemain lain, dan statusnya langsung berubah di halaman Detail Kegiatan maupun Profil Pengguna. (Unsur: CRUD, API, State lintas layar)
+
+
+
+## Link Figma
+Berikut link figma project ini: 
+https://www.figma.com/design/a8NQcNoXUb98a22YVNrivI/Untitled?node-id=2001-2&t=oERM14Y0llaDFBh6-1
