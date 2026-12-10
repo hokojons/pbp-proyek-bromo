@@ -1,44 +1,55 @@
 import 'package:flutter/material.dart';
 
-import '../models/kegiatan.dart';
-import '../services/kegiatan_service.dart';
+import '../models/activity.dart';
+import '../services/activity_service.dart';
 
 class ActivityDetailScreen extends StatefulWidget {
   const ActivityDetailScreen({
     super.key,
-    required this.kegiatanId,
+    this.activityId,
     this.initialData,
   });
 
-  final String kegiatanId;
-  final Kegiatan? initialData;
+  final int? activityId;
+  final Activity? initialData;
 
   @override
   State<ActivityDetailScreen> createState() => _ActivityDetailScreenState();
 }
 
 class _ActivityDetailScreenState extends State<ActivityDetailScreen> {
-  final _service = KegiatanService();
-  late Future<Kegiatan> _futureDetail;
+  final _service = ActivityService();
+  Future<Activity>? _futureDetail;
   bool _joined = false;
 
   @override
   void initState() {
     super.initState();
-    _futureDetail = _service.fetchById(widget.kegiatanId);
+    if (widget.activityId != null) {
+      _futureDetail = _service.fetchActivityById(widget.activityId!);
+    }
   }
 
   void _reload() {
+    if (widget.activityId == null) return;
     setState(() {
-      _futureDetail = _service.fetchById(widget.kegiatanId);
+      _futureDetail = _service.fetchActivityById(widget.activityId!);
     });
+  }
+
+  String _formatSchedule(DateTime dt) {
+    final d =
+        '${dt.day.toString().padLeft(2, '0')}/${dt.month.toString().padLeft(2, '0')}/${dt.year}';
+    final t =
+        '${dt.hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')}';
+    return '$d | $t';
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Detail Kegiatan')),
-      body: FutureBuilder<Kegiatan>(
+      body: FutureBuilder<Activity>(
         future: _futureDetail,
         initialData: widget.initialData,
         builder: (context, snapshot) {
@@ -65,32 +76,41 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> {
             );
           }
 
-          final kegiatan = snapshot.data;
-          if (kegiatan == null) {
+          final activity = snapshot.data;
+          if (activity == null) {
             return const Center(child: Text('Kegiatan tidak ditemukan.'));
           }
 
-          final displayStatus = _joined ? 'Menunggu' : kegiatan.status;
-          final isButtonDisabled = kegiatan.isClosed || _joined;
+          final isClosed =
+              activity.status == 'Full' || activity.status == 'Completed';
+          final displayStatus = _joined ? 'Menunggu' : activity.status;
+          final isButtonDisabled = isClosed || _joined;
 
           return ListView(
             padding: const EdgeInsets.all(16),
             children: [
               Text(
-                kegiatan.judul,
+                activity.title,
                 style: Theme.of(context).textTheme.headlineSmall,
               ),
               const SizedBox(height: 16),
-              _InfoRow(label: 'Cabang Olahraga', value: kegiatan.kategori),
-              _InfoRow(label: 'Lokasi Lapangan', value: kegiatan.lokasi),
-              _InfoRow(label: 'Jadwal', value: kegiatan.jadwal),
+              _InfoRow(label: 'Cabang Olahraga', value: activity.sportCategory),
+              _InfoRow(label: 'Lokasi Lapangan', value: activity.venueLocation),
+              _InfoRow(
+                label: 'Jadwal',
+                value: _formatSchedule(activity.schedule),
+              ),
               _InfoRow(label: 'Status', value: displayStatus),
               _InfoRow(
-                label: 'Sisa Slot Kuota',
-                value: '${kegiatan.sisaSlot} dari ${kegiatan.kuotaTotal} pemain',
+                label: 'Kuota Slot',
+                value: '${activity.slotQuota} pemain',
               ),
-              _InfoRow(label: 'Syarat Pemain/Tim', value: kegiatan.syarat),
-              _InfoRow(label: 'Kontak Pembuat', value: kegiatan.kontakPembuat),
+              _InfoRow(
+                label: 'Syarat Pemain/Tim',
+                value: activity.requirements.isEmpty
+                    ? '-'
+                    : activity.requirements,
+              ),
               const SizedBox(height: 24),
               FilledButton(
                 onPressed: isButtonDisabled
@@ -108,8 +128,8 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> {
                 child: Text(
                   _joined
                       ? 'Menunggu Konfirmasi'
-                      : kegiatan.isClosed
-                          ? 'Kuota Tidak Tersedia (${kegiatan.status})'
+                      : isClosed
+                          ? 'Kuota Tidak Tersedia (${activity.status})'
                           : 'Ikut Gabung',
                 ),
               ),

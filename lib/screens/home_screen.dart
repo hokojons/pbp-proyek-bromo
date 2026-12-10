@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../models/kegiatan.dart';
-import '../services/kegiatan_service.dart';
+import '../models/activity.dart';
+import '../services/activity_service.dart';
 import '../widgets/kegiatan_card.dart';
 import 'activity_detail_screen.dart';
 
@@ -20,25 +20,25 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  final _service = KegiatanService();
-  late Future<List<Kegiatan>> _futureKegiatan;
+  final _service = ActivityService();
+  late Future<List<Activity>> _futureActivities;
 
   @override
   void initState() {
     super.initState();
-    _futureKegiatan = _service.fetchAll();
-    KegiatanService.refreshNotifier.addListener(_reload);
+    _futureActivities = _service.fetchActivities();
+    ActivityService.refreshNotifier.addListener(_reload);
   }
 
   @override
   void dispose() {
-    KegiatanService.refreshNotifier.removeListener(_reload);
+    ActivityService.refreshNotifier.removeListener(_reload);
     super.dispose();
   }
 
   void _reload() {
     setState(() {
-      _futureKegiatan = _service.fetchAll();
+      _futureActivities = _service.fetchActivities();
     });
   }
 
@@ -75,8 +75,8 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
           const SizedBox(height: 8),
           Expanded(
-            child: FutureBuilder<List<Kegiatan>>(
-              future: _futureKegiatan,
+            child: FutureBuilder<List<Activity>>(
+              future: _futureActivities,
               builder: (context, snapshot) {
                 if (snapshot.connectionState == ConnectionState.waiting) {
                   return const Center(child: CircularProgressIndicator());
@@ -109,12 +109,12 @@ class _HomeScreenState extends State<HomeScreen> {
                   itemBuilder: (context, index) {
                     final item = items[index];
                     return KegiatanCard(
-                      kegiatan: item,
+                      activity: item,
                       onTap: () {
                         Navigator.of(context).push(
                           MaterialPageRoute<void>(
                             builder: (_) => ActivityDetailScreen(
-                              kegiatanId: item.id,
+                              activityId: item.activityId,
                               initialData: item,
                             ),
                           ),

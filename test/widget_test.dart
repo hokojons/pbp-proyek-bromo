@@ -49,17 +49,12 @@ void main() {
       find.widgetWithText(TextFormField, 'Nama'),
       'Rafael',
     );
-    await tester.tap(find.text('Olahraga favorit'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Basket').last);
-    await tester.pumpAndSettle();
     await tester.tap(find.text('Simpan profil'));
     await tester.pumpAndSettle();
     expect(find.text('Profil tersimpan'), findsOneWidget);
 
     final lagi = await Pengaturan.muat();
     expect(lagi.nama, 'Rafael');
-    expect(lagi.olahraga, 'Basket');
   });
 
   testWidgets('nama kosong ditolak', (tester) async {

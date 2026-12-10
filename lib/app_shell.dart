@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 
+import 'pages/create_activity_page.dart';
 import 'pengaturan.dart';
-import 'screens/activity_form_screen.dart';
 import 'screens/activity_list_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/profile_screen.dart';
+import 'services/activity_service.dart';
 
 class AppShell extends StatefulWidget {
   const AppShell({super.key, required this.pengaturan});
@@ -19,9 +20,11 @@ class _AppShellState extends State<AppShell> {
   int _selectedIndex = 0;
 
   void _openCreateForm() {
-    Navigator.of(
-      context,
-    ).push(MaterialPageRoute<void>(builder: (_) => const ActivityFormScreen()));
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => CreateActivityPage(activityService: ActivityService()),
+      ),
+    );
   }
 
   @override

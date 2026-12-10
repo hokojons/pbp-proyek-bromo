@@ -16,7 +16,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
   final _formKey = GlobalKey<FormState>();
   late final _nama = TextEditingController(text: widget.pengaturan.nama);
   late final _kontak = TextEditingController(text: widget.pengaturan.kontak);
-  late String? _olahraga = widget.pengaturan.olahraga;
 
   @override
   void dispose() {
@@ -30,7 +29,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
     await widget.pengaturan.simpanProfil(
       nama: _nama.text,
       kontak: _kontak.text,
-      olahraga: _olahraga,
     );
     if (!mounted) return;
     ScaffoldMessenger.of(context)
@@ -48,11 +46,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
           title: Text(p.profilTerisi ? p.nama : 'Lengkapi profil'),
           subtitle: Text(
             p.profilTerisi
-                ? [
-                    p.olahraga,
-                    p.kontak,
-                  ].where((s) => s != null && s.isNotEmpty).join(', ')
-                : 'Nama, kontak, dan olahraga favorit tersimpan di perangkat ini',
+                ? (p.kontak.isNotEmpty ? p.kontak : 'Profil tersimpan')
+                : 'Nama dan kontak tersimpan di perangkat ini',
           ),
         ),
         const Divider(),
@@ -73,17 +68,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 decoration: const InputDecoration(
                   labelText: 'Kontak (nomor WhatsApp atau Instagram)',
                 ),
-              ),
-              DropdownButtonFormField<String>(
-                initialValue: _olahraga,
-                decoration: const InputDecoration(
-                  labelText: 'Olahraga favorit',
-                ),
-                items: [
-                  for (final o in pilihanOlahraga)
-                    DropdownMenuItem(value: o, child: Text(o)),
-                ],
-                onChanged: (o) => setState(() => _olahraga = o),
               ),
               FilledButton(
                 onPressed: _simpan,

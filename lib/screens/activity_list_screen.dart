@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../models/kegiatan.dart';
-import '../services/kegiatan_service.dart';
+import '../models/activity.dart';
+import '../services/activity_service.dart';
 import '../widgets/kegiatan_card.dart';
 import 'activity_detail_screen.dart';
 
@@ -13,40 +13,50 @@ class ActivityListScreen extends StatefulWidget {
 }
 
 class _ActivityListScreenState extends State<ActivityListScreen> {
-  final _service = KegiatanService();
+  final _service = ActivityService();
   final _searchController = TextEditingController();
 
-  late Future<List<Kegiatan>> _futureKegiatan;
+  late Future<List<Activity>> _futureActivities;
   String _selectedSport = 'Semua';
   String _locationQuery = '';
 
   @override
   void initState() {
     super.initState();
-    _futureKegiatan = _service.fetchAll();
-    KegiatanService.refreshNotifier.addListener(_reload);
+    _futureActivities = _service.fetchActivities();
+    ActivityService.refreshNotifier.addListener(_reload);
   }
 
   @override
   void dispose() {
-    KegiatanService.refreshNotifier.removeListener(_reload);
+    ActivityService.refreshNotifier.removeListener(_reload);
     _searchController.dispose();
     super.dispose();
   }
 
   void _reload() {
     setState(() {
-      _futureKegiatan = _service.fetchAll();
+      _futureActivities = _service.fetchActivities();
     });
   }
 
-  List<Kegiatan> _applyFilters(List<Kegiatan> items) {
+  bool _matchesSport(String sportCategory) {
+    if (_selectedSport == 'Semua') return true;
+    if (_selectedSport == 'Voli') {
+      return sportCategory == 'Volleyball' || sportCategory == 'Voli';
+    }
+    if (_selectedSport == 'Basket') {
+      return sportCategory == 'Basketball' || sportCategory == 'Basket';
+    }
+    return false;
+  }
+
+  List<Activity> _applyFilters(List<Activity> items) {
     final query = _locationQuery.trim().toLowerCase();
     return items.where((item) {
-      final matchesSport =
-          _selectedSport == 'Semua' || item.kategori == _selectedSport;
+      final matchesSport = _matchesSport(item.sportCategory);
       final matchesLocation =
-          query.isEmpty || item.lokasi.toLowerCase().contains(query);
+          query.isEmpty || item.venueLocation.toLowerCase().contains(query);
       return matchesSport && matchesLocation;
     }).toList();
   }
@@ -90,8 +100,8 @@ class _ActivityListScreenState extends State<ActivityListScreen> {
           ),
           const SizedBox(height: 16),
           Expanded(
-            child: FutureBuilder<List<Kegiatan>>(
-              future: _futureKegiatan,
+            child: FutureBuilder<List<Activity>>(
+              future: _futureActivities,
               builder: (context, snapshot) {
                 if (snapshot.connectionState == ConnectionState.waiting) {
                   return const Center(child: CircularProgressIndicator());
@@ -131,12 +141,12 @@ class _ActivityListScreenState extends State<ActivityListScreen> {
                   itemBuilder: (context, index) {
                     final item = filtered[index];
                     return KegiatanCard(
-                      kegiatan: item,
+                      activity: item,
                       onTap: () {
                         Navigator.of(context).push(
                           MaterialPageRoute<void>(
                             builder: (_) => ActivityDetailScreen(
-                              kegiatanId: item.id,
+                              activityId: item.activityId,
                               initialData: item,
                             ),
                           ),
