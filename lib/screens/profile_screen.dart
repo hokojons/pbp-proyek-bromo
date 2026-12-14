@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../pages/login_page.dart';
 import '../pengaturan.dart';
 
 // Kartu #9 (B-10): profil dan tema dari perangkat; tetap tampil walau offline.
@@ -25,6 +26,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Future<void> _simpan() async {
+    FocusScope.of(context).unfocus();
     if (!_formKey.currentState!.validate()) return;
     await widget.pengaturan.simpanProfil(
       nama: _nama.text,
@@ -32,58 +34,236 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
     if (!mounted) return;
     ScaffoldMessenger.of(context)
-        .showSnackBar(const SnackBar(content: Text('Profil tersimpan')));
+      ..hideCurrentSnackBar()
+      ..showSnackBar(const SnackBar(content: Text('Profil tersimpan')));
+  }
+
+  Future<void> _keluar() async {
+    await widget.pengaturan.keluar();
+    _nama.clear();
+    _kontak.clear();
+  }
+
+  Future<void> _bukaAuth(BuildContext context, {required bool register}) async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => LoginPage(
+          pengaturan: widget.pengaturan,
+          initialRegister: register,
+        ),
+      ),
+    );
+    if (!mounted) return;
+    _nama.text = widget.pengaturan.nama;
+    _kontak.text = widget.pengaturan.kontak;
   }
 
   @override
   Widget build(BuildContext context) {
     final p = widget.pengaturan;
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        ListTile(
-          leading: const CircleAvatar(child: Icon(Icons.person)),
-          title: Text(p.profilTerisi ? p.nama : 'Lengkapi profil'),
-          subtitle: Text(
-            p.profilTerisi
-                ? (p.kontak.isNotEmpty ? p.kontak : 'Profil tersimpan')
-                : 'Nama dan kontak tersimpan di perangkat ini',
-          ),
-        ),
-        const Divider(),
-        Form(
-          key: _formKey,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: 12,
-            children: [
-              TextFormField(
-                controller: _nama,
-                decoration: const InputDecoration(labelText: 'Nama'),
-                validator: (v) =>
-                    (v == null || v.trim().isEmpty) ? 'Nama wajib diisi' : null,
-              ),
-              TextFormField(
-                controller: _kontak,
-                decoration: const InputDecoration(
-                  labelText: 'Kontak (nomor WhatsApp atau Instagram)',
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final border = OutlineInputBorder(borderRadius: BorderRadius.circular(12));
+
+    final subtitleProfil = p.profilTerisi
+        ? (p.kontak.isNotEmpty ? p.kontak : 'Kontak belum diisi')
+        : 'Nama dan kontak tersimpan di perangkat ini';
+
+    return Align(
+      alignment: Alignment.topCenter,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 520),
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            if (!p.sudahLogin) ...[
+              Container(
+                padding: const EdgeInsets.all(20),
+                decoration: BoxDecoration(
+                  color: colors.surfaceContainerLow,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: colors.outlineVariant),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        CircleAvatar(
+                          radius: 24,
+                          backgroundColor: colors.primaryContainer,
+                          foregroundColor: colors.onPrimaryContainer,
+                          child: const Icon(Icons.person_outline),
+                        ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Belum masuk akun',
+                                style: theme.textTheme.titleMedium?.copyWith(
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                'Masuk atau daftar untuk menyimpan profil dan kontak sparing kamu.',
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: colors.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: FilledButton(
+                            onPressed: () =>
+                                _bukaAuth(context, register: false),
+                            style: FilledButton.styleFrom(
+                              minimumSize: const Size.fromHeight(48),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                            ),
+                            child: const Text('Masuk'),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: OutlinedButton(
+                            onPressed: () => _bukaAuth(context, register: true),
+                            style: OutlinedButton.styleFrom(
+                              minimumSize: const Size.fromHeight(48),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                            ),
+                            child: const Text('Daftar'),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
               ),
-              FilledButton(
-                onPressed: _simpan,
-                child: const Text('Simpan profil'),
+              const SizedBox(height: 16),
+            ] else ...[
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: colors.surfaceContainerLow,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: colors.outlineVariant),
+                ),
+                child: Column(
+                  children: [
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: CircleAvatar(
+                        backgroundColor: colors.primaryContainer,
+                        foregroundColor: colors.onPrimaryContainer,
+                        child: p.profilTerisi
+                            ? Text(p.nama.characters.first.toUpperCase())
+                            : const Icon(Icons.person_outline),
+                      ),
+                      title: Text(p.profilTerisi ? p.nama : 'Lengkapi profil'),
+                      subtitle: Text(subtitleProfil),
+                      trailing: TextButton.icon(
+                        onPressed: _keluar,
+                        icon: const Icon(Icons.logout, size: 18),
+                        label: const Text('Keluar'),
+                      ),
+                    ),
+                    if (p.email.isNotEmpty) ...[
+                      const Divider(height: 16),
+                      Row(
+                        children: [
+                          Icon(
+                            Icons.email_outlined,
+                            size: 18,
+                            color: colors.onSurfaceVariant,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              p.email,
+                              style: theme.textTheme.bodyMedium?.copyWith(
+                                color: colors.onSurfaceVariant,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ],
+                ),
               ),
+              const SizedBox(height: 16),
+              Form(
+                key: _formKey,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    TextFormField(
+                      controller: _nama,
+                      maxLength: 30,
+                      textCapitalization: TextCapitalization.words,
+                      textInputAction: TextInputAction.next,
+                      decoration: InputDecoration(
+                        labelText: 'Nama',
+                        counterText: '',
+                        prefixIcon: const Icon(Icons.person_outline),
+                        border: border,
+                      ),
+                      validator: (v) => (v == null || v.trim().isEmpty)
+                          ? 'Nama wajib diisi'
+                          : null,
+                    ),
+                    const SizedBox(height: 12),
+                    TextFormField(
+                      controller: _kontak,
+                      maxLength: 30,
+                      textInputAction: TextInputAction.done,
+                      onFieldSubmitted: (_) => _simpan(),
+                      decoration: InputDecoration(
+                        labelText: 'Kontak (nomor WhatsApp atau Instagram)',
+                        counterText: '',
+                        prefixIcon: const Icon(Icons.contact_phone_outlined),
+                        border: border,
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    FilledButton(
+                      onPressed: _simpan,
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size.fromHeight(48),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                      child: const Text('Simpan profil'),
+                    ),
+                  ],
+                ),
+              ),
+              const Divider(height: 32),
             ],
-          ),
+            SwitchListTile(
+              contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+              title: const Text('Tema Gelap'),
+              subtitle: const Text('Tetap dipakai saat aplikasi dibuka lagi'),
+              value: p.gelap,
+              onChanged: p.ubahTema,
+            ),
+          ],
         ),
-        const Divider(height: 32),
-        SwitchListTile(
-          title: const Text('Tema Gelap'),
-          subtitle: const Text('Tetap dipakai saat aplikasi dibuka lagi'),
-          value: p.gelap,
-          onChanged: p.ubahTema,
-        ),
-      ],
+      ),
     );
   }
 }

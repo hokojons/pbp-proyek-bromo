@@ -11,6 +11,8 @@ class Pengaturan extends ChangeNotifier {
   static const _kunciTema = 'tema_gelap';
   static const _kunciNama = 'profil_nama';
   static const _kunciKontak = 'profil_kontak';
+  static const _kunciToken = 'auth_token';
+  static const _kunciEmail = 'auth_email';
 
   // Dipanggil sebelum runApp, supaya tema yang tersimpan sudah dipakai di layar pertama.
   static Future<Pengaturan> muat() async =>
@@ -34,12 +36,41 @@ class Pengaturan extends ChangeNotifier {
   String get kontak => _prefs.getString(_kunciKontak) ?? '';
   bool get profilTerisi => nama.isNotEmpty;
 
+  String get token => _prefs.getString(_kunciToken) ?? '';
+  String get email => _prefs.getString(_kunciEmail) ?? '';
+  bool get sudahLogin => token.isNotEmpty;
+
   Future<void> simpanProfil({
     required String nama,
     required String kontak,
   }) async {
     await _prefs.setString(_kunciNama, nama.trim());
     await _prefs.setString(_kunciKontak, kontak.trim());
+    notifyListeners();
+  }
+
+  Future<void> simpanSesi({
+    required String token,
+    required String email,
+    String? nama,
+    String? kontak,
+  }) async {
+    await _prefs.setString(_kunciToken, token);
+    await _prefs.setString(_kunciEmail, email.trim());
+    if (nama != null && nama.trim().isNotEmpty) {
+      await _prefs.setString(_kunciNama, nama.trim());
+    }
+    if (kontak != null && kontak.trim().isNotEmpty) {
+      await _prefs.setString(_kunciKontak, kontak.trim());
+    }
+    notifyListeners();
+  }
+
+  Future<void> keluar() async {
+    await _prefs.remove(_kunciToken);
+    await _prefs.remove(_kunciEmail);
+    await _prefs.remove(_kunciNama);
+    await _prefs.remove(_kunciKontak);
     notifyListeners();
   }
 }
