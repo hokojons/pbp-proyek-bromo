@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../pages/login_page.dart';
 import '../pengaturan.dart';
@@ -14,14 +15,20 @@ class ProfileScreen extends StatefulWidget {
 }
 
 class _ProfileScreenState extends State<ProfileScreen> {
+  static final _phoneRegex = RegExp(r'^\+?\d{8,20}$');
+
   final _formKey = GlobalKey<FormState>();
   late final _nama = TextEditingController(text: widget.pengaturan.nama);
   late final _kontak = TextEditingController(text: widget.pengaturan.kontak);
+  late final _instagram = TextEditingController(
+    text: widget.pengaturan.instagram,
+  );
 
   @override
   void dispose() {
     _nama.dispose();
     _kontak.dispose();
+    _instagram.dispose();
     super.dispose();
   }
 
@@ -31,6 +38,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     await widget.pengaturan.simpanProfil(
       nama: _nama.text,
       kontak: _kontak.text,
+      instagram: _instagram.text,
     );
     if (!mounted) return;
     ScaffoldMessenger.of(context)
@@ -42,6 +50,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     await widget.pengaturan.keluar();
     _nama.clear();
     _kontak.clear();
+    _instagram.clear();
   }
 
   Future<void> _bukaAuth(BuildContext context, {required bool register}) async {
@@ -56,6 +65,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     if (!mounted) return;
     _nama.text = widget.pengaturan.nama;
     _kontak.text = widget.pengaturan.kontak;
+    _instagram.text = widget.pengaturan.instagram;
   }
 
   @override
@@ -65,9 +75,54 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final colors = theme.colorScheme;
     final border = OutlineInputBorder(borderRadius: BorderRadius.circular(12));
 
+    final isWide = MediaQuery.sizeOf(context).width >= 600;
+    final kontakSummary = [
+      p.kontak,
+      p.instagram,
+    ].where((s) => s.isNotEmpty).join(' · ');
     final subtitleProfil = p.profilTerisi
-        ? (p.kontak.isNotEmpty ? p.kontak : 'Kontak belum diisi')
+        ? (kontakSummary.isNotEmpty ? kontakSummary : 'Kontak belum diisi')
         : 'Nama dan kontak tersimpan di perangkat ini';
+
+    final phoneField = TextFormField(
+      controller: _kontak,
+      maxLength: 20,
+      keyboardType: TextInputType.phone,
+      inputFormatters: [
+        FilteringTextInputFormatter.allow(RegExp(r'[0-9+\-\s]')),
+      ],
+      textInputAction: TextInputAction.next,
+      decoration: InputDecoration(
+        labelText: 'Nomor HP',
+        hintText: '08xxxxxxxxxx',
+        counterText: '',
+        prefixIcon: const Icon(Icons.phone_outlined),
+        border: border,
+      ),
+      validator: (v) {
+        final hp = (v ?? '').trim();
+        if (hp.isEmpty) return null;
+        final normalized = hp.replaceAll(RegExp(r'[\s\-]'), '');
+        if (!_phoneRegex.hasMatch(normalized)) {
+          return 'Nomor HP harus 8-20 digit angka';
+        }
+        return null;
+      },
+    );
+
+    final instagramField = TextFormField(
+      controller: _instagram,
+      maxLength: 30,
+      textInputAction: TextInputAction.done,
+      onFieldSubmitted: (_) => _simpan(),
+      decoration: InputDecoration(
+        labelText: 'Instagram',
+        hintText: '@username',
+        counterText: '',
+        prefixIcon: const Icon(Icons.alternate_email),
+        border: border,
+      ),
+    );
 
     return Align(
       alignment: Alignment.topCenter,
@@ -226,18 +281,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           : null,
                     ),
                     const SizedBox(height: 12),
-                    TextFormField(
-                      controller: _kontak,
-                      maxLength: 30,
-                      textInputAction: TextInputAction.done,
-                      onFieldSubmitted: (_) => _simpan(),
-                      decoration: InputDecoration(
-                        labelText: 'Kontak (nomor WhatsApp atau Instagram)',
-                        counterText: '',
-                        prefixIcon: const Icon(Icons.contact_phone_outlined),
-                        border: border,
-                      ),
-                    ),
+                    if (isWide)
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(child: phoneField),
+                          const SizedBox(width: 12),
+                          Expanded(child: instagramField),
+                        ],
+                      )
+                    else ...[
+                      phoneField,
+                      const SizedBox(height: 12),
+                      instagramField,
+                    ],
                     const SizedBox(height: 14),
                     FilledButton(
                       onPressed: _simpan,

@@ -1,0 +1,14 @@
+name: sparin_backend
+description: Backend REST API Dart (shelf) untuk aplikasi Sparin.
+publish_to: 'none'
+
+environment:
+  sdk: ^3.5.0
+
+dependencies:
+  crypto: ^3.0.6
+  shelf: ^1.4.2
+  shelf_router: ^1.1.4
+
+dev_dependencies:
+  test: ^1.25.0

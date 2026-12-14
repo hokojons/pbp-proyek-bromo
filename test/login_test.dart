@@ -269,4 +269,43 @@ void main() {
     expect(find.text('Siti Aminah'), findsWidgets);
     expect(find.text('budi'), findsNothing);
   });
+
+  testWidgets(
+    'profil memisah kolom Nomor HP (angka saja) dan Instagram serta adaptif desktop/mobile',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({'auth_token': 'test-token'});
+
+      // Desktop (>= 600): berdampingan (Y sama).
+      tester.view.physicalSize = const Size(900, 800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      await _bukaProfil(tester);
+
+      final hpFinder = find.widgetWithText(TextFormField, 'Nomor HP');
+      final igFinder = find.widgetWithText(TextFormField, 'Instagram');
+      expect(tester.getTopLeft(hpFinder).dy, tester.getTopLeft(igFinder).dy);
+
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Nama'),
+        'Rafael',
+      );
+      await tester.enterText(hpFinder, 'abc08123456789');
+      await tester.enterText(igFinder, '@rafael.sparin');
+      await tester.tap(find.text('Simpan profil'));
+      await tester.pumpAndSettle();
+
+      final tersimpan = await Pengaturan.muat();
+      expect(tersimpan.kontak, '08123456789');
+      expect(tersimpan.instagram, '@rafael.sparin');
+
+      // Mobile (< 600): atas-bawah (Nomor HP di atas Instagram).
+      tester.view.physicalSize = const Size(400, 800);
+      await tester.pumpAndSettle();
+      expect(
+        tester.getTopLeft(hpFinder).dy,
+        lessThan(tester.getTopLeft(igFinder).dy),
+      );
+    },
+  );
 }

@@ -11,6 +11,7 @@ class Pengaturan extends ChangeNotifier {
   static const _kunciTema = 'tema_gelap';
   static const _kunciNama = 'profil_nama';
   static const _kunciKontak = 'profil_kontak';
+  static const _kunciInstagram = 'profil_instagram';
   static const _kunciToken = 'auth_token';
   static const _kunciEmail = 'auth_email';
 
@@ -34,6 +35,7 @@ class Pengaturan extends ChangeNotifier {
 
   String get nama => _prefs.getString(_kunciNama) ?? '';
   String get kontak => _prefs.getString(_kunciKontak) ?? '';
+  String get instagram => _prefs.getString(_kunciInstagram) ?? '';
   bool get profilTerisi => nama.isNotEmpty;
 
   String get token => _prefs.getString(_kunciToken) ?? '';
@@ -43,9 +45,11 @@ class Pengaturan extends ChangeNotifier {
   Future<void> simpanProfil({
     required String nama,
     required String kontak,
+    String instagram = '',
   }) async {
     await _prefs.setString(_kunciNama, nama.trim());
     await _prefs.setString(_kunciKontak, kontak.trim());
+    await _prefs.setString(_kunciInstagram, instagram.trim());
     notifyListeners();
   }
 
@@ -71,6 +75,7 @@ class Pengaturan extends ChangeNotifier {
     await _prefs.remove(_kunciEmail);
     await _prefs.remove(_kunciNama);
     await _prefs.remove(_kunciKontak);
+    await _prefs.remove(_kunciInstagram);
     notifyListeners();
   }
 }

@@ -1,5 +1,9 @@
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:image_picker/image_picker.dart';
 import '../models/activity.dart';
 import '../services/activity_service.dart';
 
@@ -26,6 +30,8 @@ class _CreateActivityPageState extends State<CreateActivityPage> {
   String _selectedCategory = 'Volleyball';
   DateTime? _selectedDate;
   TimeOfDay? _selectedTime;
+  Uint8List? _photoBytes;
+  String? _venuePhotoDataUrl;
   bool _isSubmitting = false;
 
   @override
@@ -36,6 +42,58 @@ class _CreateActivityPageState extends State<CreateActivityPage> {
     _teamQuotaController.dispose();
     _requirementsController.dispose();
     super.dispose();
+  }
+
+  Future<void> _pickVenuePhoto() async {
+    ImageSource? source = ImageSource.gallery;
+    final isMobile =
+        !kIsWeb &&
+        (defaultTargetPlatform == TargetPlatform.android ||
+            defaultTargetPlatform == TargetPlatform.iOS);
+    if (isMobile) {
+      source = await showModalBottomSheet<ImageSource>(
+        context: context,
+        builder: (ctx) => SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                leading: const Icon(Icons.photo_camera_outlined),
+                title: const Text('Take Photo'),
+                onTap: () => Navigator.pop(ctx, ImageSource.camera),
+              ),
+              ListTile(
+                leading: const Icon(Icons.photo_library_outlined),
+                title: const Text('Choose from Gallery'),
+                onTap: () => Navigator.pop(ctx, ImageSource.gallery),
+              ),
+            ],
+          ),
+        ),
+      );
+      if (source == null || !mounted) return;
+    }
+
+    try {
+      final picked = await ImagePicker().pickImage(
+        source: source,
+        maxWidth: 1280,
+        imageQuality: 80,
+      );
+      if (picked == null || !mounted) return;
+      final bytes = await picked.readAsBytes();
+      final ext = picked.name.toLowerCase().endsWith('.png') ? 'png' : 'jpeg';
+      if (!mounted) return;
+      setState(() {
+        _photoBytes = bytes;
+        _venuePhotoDataUrl = 'data:image/$ext;base64,${base64Encode(bytes)}';
+      });
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Failed to pick photo: $e')),
+      );
+    }
   }
 
   Future<TimeOfDay?> _pickTime24Hour(TimeOfDay initial) {
@@ -134,6 +192,7 @@ class _CreateActivityPageState extends State<CreateActivityPage> {
       schedule: finalSchedule,
       slotQuota: _resolveSlotQuota(playerQuota, teamQuota),
       requirements: _buildRequirementsText(),
+      venuePhotoUrl: _venuePhotoDataUrl,
       status: 'Open',
     );
 
@@ -165,16 +224,45 @@ class _CreateActivityPageState extends State<CreateActivityPage> {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            OutlinedButton.icon(
-              onPressed: () {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Venue photo picker will be wired in B-05.'),
+            if (_photoBytes != null) ...[
+              ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: Image.memory(
+                  _photoBytes!,
+                  height: 180,
+                  width: double.infinity,
+                  fit: BoxFit.cover,
+                ),
+              ),
+              const SizedBox(height: 8),
+            ],
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: _isSubmitting ? null : _pickVenuePhoto,
+                    icon: const Icon(Icons.file_upload_outlined),
+                    label: Text(
+                      _photoBytes == null
+                          ? 'Upload Venue Photo'
+                          : 'Change Venue Photo',
+                    ),
                   ),
-                );
-              },
-              icon: const Icon(Icons.file_upload_outlined),
-              label: const Text('Upload Venue Photo'),
+                ),
+                if (_photoBytes != null) ...[
+                  const SizedBox(width: 8),
+                  IconButton(
+                    tooltip: 'Remove photo',
+                    onPressed: _isSubmitting
+                        ? null
+                        : () => setState(() {
+                              _photoBytes = null;
+                              _venuePhotoDataUrl = null;
+                            }),
+                    icon: const Icon(Icons.delete_outline),
+                  ),
+                ],
+              ],
             ),
             const SizedBox(height: 12),
             TextFormField(
