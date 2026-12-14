@@ -17,7 +17,7 @@ Future<Pengaturan> _buka(WidgetTester tester) async {
 }
 
 void main() {
-  setUp(() => SharedPreferences.setMockInitialValues({}));
+  setUp(() => SharedPreferences.setMockInitialValues({'auth_token': 'test-token'}));
 
   testWidgets('aplikasi terbuka dengan tiga tujuan navigasi', (tester) async {
     await tester.pumpWidget(SparinApp(pengaturan: await Pengaturan.muat()));
