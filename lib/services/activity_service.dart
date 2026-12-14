@@ -132,7 +132,50 @@ class ActivityService {
     }
 
     throw Exception(
-      'Failed to create activity (${response.statusCode}): ${response.body}',
+      'Failed to create activity (${response.statusCode}):${response.body}',
+    );
+  }
+
+  Future<Activity> updateActivity(Activity activity) async {
+    if (activity.activityId == null) {
+      throw Exception('Cannot update activity without activityId.');
+    }
+
+    if (baseUrl.isEmpty) {
+      final index = _mockData.indexWhere(
+        (item) => item.activityId == activity.activityId,
+      );
+      if (index != -1) {
+        _mockData[index] = activity;
+      }
+      refreshNotifier.value++;
+      return activity;
+    }
+
+    final uri = Uri.parse('$baseUrl/activities/${activity.activityId}');
+    final response = await http
+        .put(
+          uri,
+          headers: {'Content-Type': 'application/json'},
+          body: jsonEncode(activity.toJson()),
+        )
+        .timeout(const Duration(seconds: 10));
+
+    if (response.statusCode == 200 || response.statusCode == 201) {
+      final decoded = jsonDecode(response.body);
+      final updated = decoded is Map<String, dynamic>
+          ? Activity.fromJson(
+              decoded['data'] is Map<String, dynamic>
+                  ? decoded['data'] as Map<String, dynamic>
+                  : decoded,
+            )
+          : activity;
+      refreshNotifier.value++;
+      return updated;
+    }
+
+    throw Exception(
+      'Failed to update activity (${response.statusCode}):${response.body}',
     );
   }
 }

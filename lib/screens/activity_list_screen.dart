@@ -35,6 +35,7 @@ class _ActivityListScreenState extends State<ActivityListScreen> {
   }
 
   void _reload() {
+    if (!mounted) return;
     setState(() {
       _futureActivities = _service.fetchActivities();
     });
@@ -142,15 +143,19 @@ class _ActivityListScreenState extends State<ActivityListScreen> {
                     final item = filtered[index];
                     return KegiatanCard(
                       activity: item,
-                      onTap: () {
-                        Navigator.of(context).push(
-                          MaterialPageRoute<void>(
+                      onTap: () async {
+                        final result =
+                            await Navigator.of(context).push<Activity>(
+                          MaterialPageRoute<Activity>(
                             builder: (_) => ActivityDetailScreen(
                               activityId: item.activityId,
                               initialData: item,
                             ),
                           ),
                         );
+                        if (result != null && mounted) {
+                          _reload();
+                        }
                       },
                     );
                   },

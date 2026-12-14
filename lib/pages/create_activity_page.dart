@@ -1,17 +1,15 @@
-import 'dart:convert';
-import 'dart:typed_data';
-
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:image_picker/image_picker.dart';
-
+import 'package:flutter/services.dart';
 import '../models/activity.dart';
 import '../services/activity_service.dart';
 
 class CreateActivityPage extends StatefulWidget {
   final ActivityService activityService;
 
-  const CreateActivityPage({super.key, required this.activityService});
+  CreateActivityPage({
+    super.key,
+    ActivityService? activityService,
+  }) : activityService = activityService ?? ActivityService();
 
   @override
   State<CreateActivityPage> createState() => _CreateActivityPageState();
@@ -21,25 +19,37 @@ class _CreateActivityPageState extends State<CreateActivityPage> {
   final _formKey = GlobalKey<FormState>();
   final _titleController = TextEditingController();
   final _locationController = TextEditingController();
-  final _quotaController = TextEditingController(text: '4');
+  final _playerQuotaController = TextEditingController(text: '4');
+  final _teamQuotaController = TextEditingController();
   final _requirementsController = TextEditingController();
 
   String _selectedCategory = 'Volleyball';
   DateTime? _selectedDate;
   TimeOfDay? _selectedTime;
-  Uint8List? _photoBytes;
   bool _isSubmitting = false;
-
-  bool get _isAndroid =>
-      !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
   @override
   void dispose() {
     _titleController.dispose();
     _locationController.dispose();
-    _quotaController.dispose();
+    _playerQuotaController.dispose();
+    _teamQuotaController.dispose();
     _requirementsController.dispose();
     super.dispose();
+  }
+
+  Future<TimeOfDay?> _pickTime24Hour(TimeOfDay initial) {
+    return showTimePicker(
+      context: context,
+      initialTime: initial,
+      builder: (context, child) {
+        final mediaQuery = MediaQuery.of(context);
+        return MediaQuery(
+          data: mediaQuery.copyWith(alwaysUse24HourFormat: true),
+          child: child ?? const SizedBox.shrink(),
+        );
+      },
+    );
   }
 
   Future<void> _pickSchedule() async {
@@ -52,10 +62,7 @@ class _CreateActivityPageState extends State<CreateActivityPage> {
     );
     if (pickedDate == null || !mounted) return;
 
-    final pickedTime = await showTimePicker(
-      context: context,
-      initialTime: _selectedTime ?? TimeOfDay.now(),
-    );
+    final pickedTime = await _pickTime24Hour(_selectedTime ?? TimeOfDay.now());
     if (pickedTime == null || !mounted) return;
 
     setState(() {
@@ -85,24 +92,21 @@ class _CreateActivityPageState extends State<CreateActivityPage> {
     return '$d • $t';
   }
 
-  Future<void> _pickPhoto() async {
-    try {
-      final picker = ImagePicker();
-      final picked = await picker.pickImage(
-        source: _isAndroid ? ImageSource.camera : ImageSource.gallery,
-        maxWidth: 1280,
-        imageQuality: 80,
-      );
-      if (picked == null) return;
-      final bytes = await picked.readAsBytes();
-      if (!mounted) return;
-      setState(() => _photoBytes = bytes);
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Failed to pick photo: $e')),
-      );
-    }
+  int _resolveSlotQuota(int? playerQuota, int? teamQuota) {
+    if (playerQuota != null && playerQuota > 0) return playerQuota;
+    if (teamQuota != null && teamQuota > 0) return teamQuota;
+    return 1;
+  }
+
+  String _buildRequirementsText() {
+    final baseReq = _requirementsController.text.trim();
+    final teamText = _teamQuotaController.text.trim();
+    if (teamText.isEmpty) return baseReq;
+
+    final teamNote = 'Team quota: $teamText';
+    if (baseReq.isEmpty) return teamNote;
+    if (baseReq.toLowerCase().contains('team quota')) return baseReq;
+    return '$baseReq • $teamNote';
   }
 
   Future<void> _submitForm() async {
@@ -120,17 +124,16 @@ class _CreateActivityPageState extends State<CreateActivityPage> {
 
     setState(() => _isSubmitting = true);
 
+    final playerQuota = int.tryParse(_playerQuotaController.text.trim());
+    final teamQuota = int.tryParse(_teamQuotaController.text.trim());
+
     final draft = Activity(
       title: _titleController.text.trim(),
       sportCategory: _selectedCategory,
       venueLocation: _locationController.text.trim(),
       schedule: finalSchedule,
-      slotQuota: int.parse(_quotaController.text.trim()),
-      requirements: _requirementsController.text.trim(),
-      // shortcut: kirim foto sebagai data-URI base64 di venuePhotoUrl; ganti ke multipart saat endpoint media backend siap.
-      venuePhotoUrl: _photoBytes == null
-          ? null
-          : 'data:image/jpeg;base64,${base64Encode(_photoBytes!)}',
+      slotQuota: _resolveSlotQuota(playerQuota, teamQuota),
+      requirements: _buildRequirementsText(),
       status: 'Open',
     );
 
@@ -162,6 +165,18 @@ class _CreateActivityPageState extends State<CreateActivityPage> {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
+            OutlinedButton.icon(
+              onPressed: () {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('Venue photo picker will be wired in B-05.'),
+                  ),
+                );
+              },
+              icon: const Icon(Icons.file_upload_outlined),
+              label: const Text('Upload Venue Photo'),
+            ),
+            const SizedBox(height: 12),
             TextFormField(
               controller: _titleController,
               decoration: const InputDecoration(
@@ -204,18 +219,58 @@ class _CreateActivityPageState extends State<CreateActivityPage> {
               label: Text(_formatScheduleLabel()),
             ),
             const SizedBox(height: 12),
-            TextFormField(
-              controller: _quotaController,
-              keyboardType: TextInputType.number,
-              decoration: const InputDecoration(
-                labelText: 'Player/Team Slot Quota *',
-                border: OutlineInputBorder(),
-              ),
-              validator: (val) {
-                final n = int.tryParse((val ?? '').trim());
-                if (n == null || n < 1) return 'Minimum quota is 1';
-                return null;
-              },
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: TextFormField(
+                    controller: _playerQuotaController,
+                    keyboardType: TextInputType.number,
+                    inputFormatters: [
+                      FilteringTextInputFormatter.digitsOnly,
+                      LengthLimitingTextInputFormatter(3),
+                    ],
+                    decoration: const InputDecoration(
+                      labelText: 'Player Quota (Max 3 digits)',
+                      border: OutlineInputBorder(),
+                    ),
+                    validator: (val) {
+                      final playerText = (val ?? '').trim();
+                      final teamText = _teamQuotaController.text.trim();
+                      if (playerText.isEmpty && teamText.isEmpty) {
+                        return 'Fill player or team quota';
+                      }
+                      if (playerText.isNotEmpty) {
+                        final n = int.tryParse(playerText);
+                        if (n == null || n < 1) return 'Min 1 player';
+                      }
+                      return null;
+                    },
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: TextFormField(
+                    controller: _teamQuotaController,
+                    keyboardType: TextInputType.number,
+                    inputFormatters: [
+                      FilteringTextInputFormatter.digitsOnly,
+                      LengthLimitingTextInputFormatter(2),
+                    ],
+                    decoration: const InputDecoration(
+                      labelText: 'Team Quota (Max 2 digits)',
+                      border: OutlineInputBorder(),
+                    ),
+                    validator: (val) {
+                      final teamText = (val ?? '').trim();
+                      if (teamText.isEmpty) return null;
+                      final n = int.tryParse(teamText);
+                      if (n == null || n < 1) return 'Min 1 team';
+                      return null;
+                    },
+                  ),
+                ),
+              ],
             ),
             const SizedBox(height: 12),
             TextFormField(
@@ -225,50 +280,6 @@ class _CreateActivityPageState extends State<CreateActivityPage> {
                 labelText: 'Player / Team Requirements (Optional)',
                 border: OutlineInputBorder(),
               ),
-            ),
-            const SizedBox(height: 12),
-            if (_photoBytes != null) ...[
-              ClipRRect(
-                borderRadius: BorderRadius.circular(8),
-                child: Image.memory(
-                  _photoBytes!,
-                  height: 180,
-                  width: double.infinity,
-                  fit: BoxFit.cover,
-                ),
-              ),
-              const SizedBox(height: 8),
-            ],
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: _isSubmitting ? null : _pickPhoto,
-                    icon: Icon(
-                      _isAndroid ? Icons.camera_alt_outlined : Icons.upload_file,
-                    ),
-                    label: Text(
-                      _isAndroid
-                          ? (_photoBytes == null
-                              ? 'Take Venue Photo'
-                              : 'Retake Photo')
-                          : (_photoBytes == null
-                              ? 'Upload Venue Photo'
-                              : 'Change Photo'),
-                    ),
-                  ),
-                ),
-                if (_photoBytes != null) ...[
-                  const SizedBox(width: 8),
-                  IconButton(
-                    tooltip: 'Remove photo',
-                    onPressed: _isSubmitting
-                        ? null
-                        : () => setState(() => _photoBytes = null),
-                    icon: const Icon(Icons.delete_outline),
-                  ),
-                ],
-              ],
             ),
             const SizedBox(height: 20),
             FilledButton(
